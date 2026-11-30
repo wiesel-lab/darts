@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Target Detection using Denoising Score Matching</title>
+<meta name="description" content="Learning background scores for classical target detection: how spatial conditioning and smoothing extend the Rao test beyond weak targets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<script>
+  window.MathJax = {
+    tex: { inlineMath: [['\\(', '\\)']], displayMath: [['$$', '$$']] },
+    svg: { fontCache: 'global' },
+    options: { renderActions: { addMenu: [] } }
+  };
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+  :root {
+    --ink: #1a1f2b;
+    --muted: #5b6472;
+    --paper: #ffffff;
+    --wash: #f5f6f8;
+    --accent: #1d4ed8;      /* link/button color — change to your lab color */
+    --rule: #e3e6ea;
+    --maxw: 780px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.65;
+    font-size: 17px;
+  }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+  header { padding: 120px 0 96px; text-align: center; }
+  h1 {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-weight: 600;
+    font-size: clamp(1.8rem, 4.5vw, 2.6rem);
+    line-height: 1.2;
+    margin-bottom: 18px;
+  }
+  .authors { font-size: 1.05rem; margin-bottom: 6px; }
+  .authors a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+  .authors a:hover { border-color: var(--accent); color: var(--accent); }
+  .affil { color: var(--muted); font-size: 0.95rem; margin-bottom: 4px; }
+  .venue { color: var(--muted); font-size: 0.95rem; font-style: italic; }
+
+  .links { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 24px; }
+  .links a {
+    display: inline-block;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: #fff;
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 500;
+  }
+  .links a:hover { background: var(--accent); }
+
+  figure.teaser { margin: 30px 0 0; text-align: center; }
+  figure.teaser img { max-width: 100%; border-radius: 8px; }
+  figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
+
+  section { padding: 56px 0 96px; border-top: 1px solid var(--rule); }
+  h2 {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-weight: 600;
+    font-size: 1.45rem;
+    margin-bottom: 14px;
+  }
+  section p + p { margin-top: 14px; }
+  section figure.teaser { margin: 24px 0 4px; }
+  section figure.teaser + p { margin-top: 24px; }
+
+  .abstract { background: var(--wash); border-radius: 10px; padding: 24px 28px; margin: 6px 0; }
+
+  pre.bibtex {
+    background: var(--wash);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 20px 22px;
+    overflow-x: auto;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.82rem;
+    line-height: 1.55;
+  }
+
+  footer { padding: 30px 0 48px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.9rem; text-align: center; }
+  footer a { color: var(--muted); }
+
+  @media (max-width: 600px) {
+    header { padding: 56px 0 56px; }
+    section { padding: 34px 0 56px; }
+    .abstract { padding: 18px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <h1>Target Detection using Denoising Score Matching</h1>
+  <p class="authors">
+    Shir Schneorson<sup>1</sup>,
+    <a href="https://www.cs.huji.ac.il/~amiw/">Ami Wiesel</a><sup>1</sup>
+  </p>
+  <p class="affil"><sup>1</sup>The Hebrew University of Jerusalem</p>
+  <p class="venue">2026</p>
+
+  <nav class="links">
+    <a href="https://github.com/wiesel-lab/darts">Code</a>
+    <a href="https://shir-schneorson.github.io/DARTS/">Interactive page</a>
+  </nav>
+
+  <figure class="teaser">
+    <img src="static/teaser.png" alt="Detection probability against the implant amplitude for three score models and several smoothing levels">
+    <figcaption>Detection probability against the target amplitude on Pavia University (top) and MUUFL (bottom), for three background score models smoothed at several levels. Larger levels suit stronger targets; DARTS selects the level from the unlabeled scene (orange).</figcaption>
+  </figure>
+</header>
+
+<section class="wrap">
+  <h2>Abstract</h2>
+  <div class="abstract">
+    <p>Detecting a known target against a complex background requires both an
+    expressive statistical model and a detection rule suited to the target regime.
+    Denoising score matching offers a natural framework for combining the
+    flexibility of learned background models with the principles of classical
+    detection theory, allowing the same model to support different target
+    signatures and statistical tests.</p>
+    <p>We explore this connection through the one-sided Rao test, establishing a
+    theoretical link between score estimation accuracy and local detection
+    performance. Despite its local optimality, the Rao test may lose power as target
+    amplitude increases, even when the background distribution is known exactly. We
+    demonstrate how spatial conditioning mitigates this limitation and reveal a role
+    of smoothing beyond regularization: adapting the test to a target amplitude.</p>
+    <p>These insights motivate DARTS, a spatially conditioned background score model
+    with a data-driven smoothing selection rule. Through theoretical analysis and
+    experiments, we demonstrate how spatial conditioning and amplitude-dependent
+    smoothing extend the effectiveness of locally optimal detection while preserving
+    its computational simplicity.</p>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Method</h2>
+  <p>We detect a target of known signature \(t\) and unknown amplitude
+  \(\theta\) in a background of unknown density \(p_0\). For weak targets, the
+  locally most powerful test thresholds the Rao statistic, which needs the
+  background only through its score \(s(x)=\nabla \log p_0(x)\):</p>
+  $$U(x) = -t^{T} s(x).$$
+  <p>Denoising score matching learns this score from samples, at a range of
+  smoothing levels \(\sigma\). The error of the learned score along the signature
+  bounds the loss in local detection performance.</p>
+  <p>The Rao test may lose power as the target grows stronger, even when the
+  background is known exactly. We use two remedies. Conditioning the score on the
+  neighboring pixels identifies the relevant background population. Smoothing
+  supplies an amplitude-dependent offset that the Rao test omits: each level
+  \(\sigma\) tunes the test to a target amplitude.</p>
+  <p>DARTS combines the two. A blind-spot encoder summarizes the neighborhood of
+  each pixel, a score head is trained by denoising score matching on the screened
+  scene, and a two-stage rule selects the smoothing level without target labels:
+  it estimates an amplitude from the response of the screened pixels across
+  levels, and picks the level with the highest held-out detection probability near
+  this amplitude. Detection requires one score evaluation per pixel.</p>
+</section>
+
+<section class="wrap">
+  <h2>Results</h2>
+  <p>On a synthetic scene with known densities, the exact Rao test of the pooled
+  background is nearly powerless at moderate amplitudes, conditioning on the true
+  region removes the collapse, and smoothing at the matched level closes the
+  remaining gap. With the learned score, spatial context improves the Rao test at
+  every amplitude.</p>
+  <figure class="teaser">
+    <img src="static/figure2.png" alt="Partial AUC and detection probability against the target amplitude on the synthetic scene">
+    <figcaption>Partial AUC (left) and detection probability (right) against the target amplitude on the synthetic scene. Gray and black: tests of the exact densities. Purple and green: the learned score without (DART) and with (DARTS) spatial context.</figcaption>
+  </figure>
+  <p>On four hyperspectral scenes, at a false-alarm rate of \(10^{-3}\), DARTS
+  attains the highest detection probability among the competing methods on
+  ABU-beach-4, Pavia University and MUUFL. On San Diego, three methods detect every
+  labeled target pixel and DARTS shares the next rank with the local ACE. On 69
+  implanted scenes, the selected level is within 0.02 of the best tested detection
+  probability on 60.</p>
+</section>
+
+<section class="wrap">
+  <h2>Citation</h2>
+<pre class="bibtex">@misc{schneorson2026target,
+  title  = {Target Detection using Denoising Score Matching},
+  author = {Schneorson, Shir and Wiesel, Ami},
+  year   = {2026}
+}</pre>
+</section>
+
+<footer class="wrap">
+  <p><a href="https://www.cs.huji.ac.il/~amiw/">Wiesel Lab</a> · The Hebrew University of Jerusalem</p>
+</footer>
+
+</body>
+</html>

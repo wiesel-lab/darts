@@ -1,0 +1,13 @@
+{
+  "scenes": ["sandiego", "abu-beach-4", "pavia-u-a0.75", "muufl-campus1-220"],
+  "learning_rate": {"sandiego": 0.01, "abu-beach-4": 0.003, "pavia-u-a0.75": 0.003,
+                    "muufl-campus1-220": 0.003},
+  "fold": 0,
+  "rule_amplitudes": [0.015625, 4.0],
+  "local_window": {"guard": 3, "pixels_per_band": 2},
+  "gmm": {"components": {"sandiego": 2, "abu-beach-4": 7, "pavia-u-a0.75": 7,
+                         "muufl-campus1-220": 16},
+          "seed": 0, "reg_covar": 1e-06},
+  "lrao_objective_sigma": 0.005,
+  "timing_repeats": 3
+}
